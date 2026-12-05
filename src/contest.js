@@ -332,7 +332,7 @@ function computeStandings(id, viewer) {
   for (const cp of cps) lettersByProblem[cp.problem_id] = cp.letter;
 
   const subs = db.prepare(`
-    SELECT s.user_id, u.username, s.problem_id, s.verdict, s.score, s.created_at
+    SELECT s.user_id, u.username, u.nickname, s.problem_id, s.verdict, s.score, s.created_at
     FROM submissions s JOIN users u ON u.id = s.user_id
     WHERE s.contest_id = ? AND s.created_at >= ? AND s.created_at <= ?
     ORDER BY s.created_at ASC
@@ -349,15 +349,15 @@ function computeStandings(id, viewer) {
 
   // 按用户分组；若需要报名则包含全部报名用户（即使未提交）
   const users = {};
-  const ensureUser = (uid, uname) => {
-    if (!users[uid]) users[uid] = { user_id: uid, username: uname, subs: [] };
+  const ensureUser = (uid, uname, nickname) => {
+    if (!users[uid]) users[uid] = { user_id: uid, username: uname, nickname: nickname || '', subs: [] };
   };
-  for (const s of subs) ensureUser(s.user_id, s.username);
+  for (const s of subs) ensureUser(s.user_id, s.username, s.nickname);
   if (c.signup_required) {
     const regs = db.prepare(`
-      SELECT r.user_id, u.username FROM contest_registrations r JOIN users u ON u.id = r.user_id WHERE r.contest_id = ?
+      SELECT r.user_id, u.username, u.nickname FROM contest_registrations r JOIN users u ON u.id = r.user_id WHERE r.contest_id = ?
     `).all(id);
-    for (const r of regs) ensureUser(r.user_id, r.username);
+    for (const r of regs) ensureUser(r.user_id, r.username, r.nickname);
   }
   for (const s of subs) users[s.user_id].subs.push(s);
 
@@ -420,6 +420,8 @@ function computeStandings(id, viewer) {
     return {
       user_id: u.user_id,
       username: u.username,
+      // v2.9.8：排行榜搜索要按昵称匹配（用户名仍按原样展示，不改展示口径）
+      nickname: u.nickname || '',
       solved,
       penalty,
       total_score: totalScore,

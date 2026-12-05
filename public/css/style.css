@@ -6472,3 +6472,181 @@ body.ide-mode .contest-grid.ide-on .cg-main > .card.statement {
   .ide-lang-field select.input { max-width: 150px; }
   .ide-hint { display: none; }
 }
+
+/* ============================================================================
+   v2.9.8 追加：比赛排行榜用户搜索（站长要求：标题在左，搜索框靠右同一行）
+   ----------------------------------------------------------------------------
+   结构（app.js renderContestDetail 的 standingsHead）：
+     <div class="st-head">
+       <h2 class="card-title">排行榜</h2>
+       <span class="st-match-count">匹配 N 人</span>
+       <div class="st-search"><i class="fa-solid fa-magnifying-glass"></i>
+         <input class="input" id="standings-search" placeholder="搜索 UID / 用户名">
+         <button class="st-search-clear">×</button>
+       </div>
+     </div>
+   标题靠左（样式不变）；数量靠右贴在搜索框左侧；搜索框约 210px，无独立搜索按钮。
+   ≤699px 时标题/数量一行、搜索框下一行铺满。只新增 st-* 类，输入框沿用站内 .input。
+   ============================================================================ */
+.st-head {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  margin: 0 0 14px;
+}
+.st-head > .card-title { margin: 0; flex: 0 0 auto; }
+.st-match-count {
+  margin-left: auto; min-width: 64px; text-align: right;
+  color: var(--text-light); font-size: 12px; white-space: nowrap; flex: 0 0 auto;
+}
+.st-search {
+  position: relative; flex: 0 0 210px; width: 210px;
+  max-width: 210px; min-width: 0;
+}
+.st-search > i {
+  position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+  color: var(--text-light); font-size: 13px; line-height: 1; pointer-events: none;
+}
+.st-search > .input {
+  width: 100%; padding-left: 34px; padding-right: 36px;
+}
+.st-search-clear {
+  position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; padding: 0;
+  border: 0; border-radius: 50%; background: transparent;
+  color: var(--text-light); font-size: 13px; line-height: 1; cursor: pointer;
+}
+.st-search-clear:hover {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.st-search-clear[hidden] { display: none !important; }
+.st-hit {
+  color: inherit; border-radius: 3px; padding: 0 1px;
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+@media (max-width: 699px) {
+  .st-match-count { min-width: 0; }
+  .st-search { flex: 1 1 100%; width: auto; max-width: none; }
+}
+
+/* ============================================================================
+   v2.9.8 修补：比赛排行榜的搜索图标太淡（原来 color: var(--text-light) + 13px）
+   这里提高对比度与尺寸，亮/暗两套主题都更清楚。只追加，不改上面的规则。
+   ============================================================================ */
+.st-search > i {
+  color: var(--text);
+  font-size: 15px;
+  opacity: .9;
+}
+.st-search:focus-within > i {
+  color: var(--accent);
+  opacity: 1;
+}
+/* ----------------------------------------------------------------------------
+   v2.9.8 修补（加强版）：比赛排行榜搜索框的放大镜做成「实心圆底 + 白色图标」，
+   用 !important 压过任何历史规则，亮/暗主题都一眼可见。
+   ---------------------------------------------------------------------------- */
+html body .st-search > i {
+  left: 6px !important;
+  width: 24px !important;
+  height: 24px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 50% !important;
+  background: var(--accent) !important;
+  color: #fff !important;
+  font-size: 12px !important;
+  opacity: 1 !important;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--accent) 45%, transparent) !important;
+}
+html body .st-search > .input {
+  padding-left: 38px !important;
+}
+html body .st-search:focus-within > i {
+  filter: brightness(1.05);
+}
+/* ----------------------------------------------------------------------------
+   v2.9.8 修补（终版）：搜索图标恢复"纯图标"，只把颜色改成灰色（比 --text-light 深一档）。
+   这是最后一次覆盖，压过上面两版尝试（圆底/主题色都去掉）。
+   ---------------------------------------------------------------------------- */
+html body .st-search > i {
+  left: 12px !important;
+  width: auto !important;
+  height: auto !important;
+  display: inline-block !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #6b7280 !important;      /* 灰色：够清楚，不花哨 */
+  font-size: 15px !important;
+  opacity: 1 !important;
+}
+html body.dark .st-search > i,
+html body .dark .st-search > i {
+  color: #9aa4b2 !important;      /* 暗色主题用浅一档的灰 */
+}
+html body .st-search > .input {
+  padding-left: 34px !important;
+}
+html body .st-search:focus-within > i {
+  color: var(--accent) !important;
+  filter: none !important;
+}
+/* v2.9.8 修补：站长要求"再深一些" —— 亮色主题用更深的中性灰；暗色主题用更亮的灰以保证对比度 */
+html body .st-search > i {
+  color: #374151 !important;   /* 深灰（原 #6b7280） */
+  font-size: 15px !important;
+}
+html body.dark .st-search > i,
+html body .dark .st-search > i {
+  color: #c3ccd8 !important;   /* 暗色下提亮，保证看得清 */
+}
+/* v2.9.8 修补：站长要求"接近黑色" —— 亮色主题图标用近黑；暗色主题用近白保证对比 */
+html body .st-search > i {
+  color: #1f2937 !important;   /* 近黑 */
+  font-size: 15px !important;
+}
+html body.dark .st-search > i,
+html body .dark .st-search > i {
+  color: #e5eaf1 !important;   /* 暗色下近白 */
+}
+/* ----------------------------------------------------------------------------
+   v2.9.8 修补：暗黑模式下比赛页签「未选中」颜色不对（显示成了蓝色）。
+   统一为：未选中 = --text-light（灰色）、悬停 = 主题色、选中 = 主题色 + 底部高亮。
+   ---------------------------------------------------------------------------- */
+.profile-tabs a:not(.active) {
+  color: var(--text-light) !important;
+}
+html body.dark .profile-tabs a:not(.active),
+html body .dark .profile-tabs a:not(.active) {
+  color: var(--text-light) !important;
+}
+.profile-tabs a:not(.active):hover {
+  color: var(--accent) !important;
+}
+.profile-tabs a.active {
+  color: var(--accent) !important;
+  border-bottom-color: var(--accent) !important;
+}
+/* v2.9.8 修补：暗色模式下搜索放大镜几乎看不见 → 纯白 + 微光晕（亮色主题仍为近黑） */
+html body .st-search > i {
+  opacity: 1 !important;
+}
+html body .st-search > i {
+  color: #1f2937 !important;
+  font-size: 15px !important;
+}
+html body.dark .st-search > i,
+html body .dark .st-search > i,
+body.dark .st-search > i {
+  color: #ffffff !important;
+  opacity: 1 !important;
+  font-size: 16px !important;
+  text-shadow: 0 0 6px rgba(255, 255, 255, .55) !important;
+}
+html body.dark .st-search > .input,
+html body .dark .st-search > .input,
+body.dark .st-search > .input {
+  border-color: rgba(255, 255, 255, .18) !important;
+}

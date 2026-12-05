@@ -1379,14 +1379,25 @@ function userColor(u) {
 }
 
 /** 带颜色的加粗用户名链接（昵称统一用用户名；链接使用 UID，兼容用户名）
- *  opts.class / opts.attrs 用于个别页面追加样式类与 data-* 属性（如后台用户管理的点击弹框）。 */
+ *  opts.class / opts.attrs 用于个别页面追加样式类与 data-* 属性（如后台用户管理的点击弹框）。
+ *  opts.highlight（v2.9.8）：比赛排行榜搜索时高亮命中的用户名片段（大小写不敏感）。 */
 function userSpan(u, opts) {
   const name = (u && u.username) || (u && u.nickname) || '?';
   const color = userColor(u);
   const ident = (u && (u.uid || u.id)) || u.username || name;
   const cls = opts && opts.class ? ` class="${escapeHtml(opts.class)}"` : '';
   const attrs = opts && opts.attrs ? ' ' + opts.attrs : '';
-  return `<a${cls}${attrs} href="#/user/${encodeURIComponent(ident)}" style="color:${color};font-weight:700">${escapeHtml(name)}</a>`;
+  let nameHtml = escapeHtml(name);
+  const hl = opts && opts.highlight ? String(opts.highlight) : '';
+  if (hl) {
+    const idx = name.toLowerCase().indexOf(hl.toLowerCase());
+    if (idx >= 0) {
+      nameHtml = escapeHtml(name.slice(0, idx))
+        + '<mark class="st-hit">' + escapeHtml(name.slice(idx, idx + hl.length)) + '</mark>'
+        + escapeHtml(name.slice(idx + hl.length));
+    }
+  }
+  return `<a${cls}${attrs} href="#/user/${encodeURIComponent(ident)}" style="color:${color};font-weight:700">${nameHtml}</a>`;
 }
 
 /* ---------- 首页 ---------- */
@@ -7647,6 +7658,30 @@ async function renderContestDetail(id, query) {
   // 题目列排序状态：letter=null 表示默认（后端名次）；dir=1 降序、-1 升序；第三次点击取消排序
   let standingSort = { letter: null, dir: 0 };
   let standingsPage = 1;
+  // v2.9.8：排行榜用户搜索。接口返回的 standings.rows 是**完整榜单**（分页只是前端每页 30 行切片），
+  // 所以这里直接对全量 rows 过滤，天然跨全部分页；url 的 ?q= 让刷新后仍保留搜索词。
+  let standingsQuery = (query && query.get('q')) || '';
+  const standingsQueryNorm = () => standingsQuery.trim().toLowerCase();
+  const standingMatches = (r) => {
+    const q = standingsQueryNorm();
+    if (!q) return true;
+    return String(r.user_id).toLowerCase().includes(q)
+      || String(r.username || '').toLowerCase().includes(q)
+      || String(r.nickname || '').toLowerCase().includes(q);
+  };
+  const filterStandingRows = (list) => {
+    const q = standingsQueryNorm();
+    return q ? list.filter(standingMatches) : list;
+  };
+  // 顶部「匹配 N 人 / 共 N 人」：搜索词为空时显示总人数
+  const updateStandingsCount = () => {
+    const el = document.getElementById('standings-match-count');
+    if (!el) return;
+    const rows = (standings && standings.rows) || [];
+    const q = standingsQueryNorm();
+    const n = filterStandingRows(rows).length;
+    el.textContent = q ? `匹配 ${n} 人` : `共 ${n} 人`;
+  };
   // 排行榜渲染（按页）：默认按后端名次；点题目列箭头时仅在前端重排（数据已全量在页面上）
   const renderStandingsBox = (page) => {
     if (!standings || standings.hidden) {
@@ -7683,9 +7718,16 @@ async function renderContestDetail(id, query) {
         return (a.user_id || 0) - (b.user_id || 0);
       });
     }
-    const myRow = (Store.user && Store.user.id)
+    // v2.9.8：在排序结果上再按搜索词过滤（两者叠加，过滤只影响显示，不改名次编号）
+    if (standingsQueryNorm()) others = others.filter(standingMatches);
+    if (others.length === 0) {
+      return '<div class="empty" style="padding:30px 0"><i class="fa-solid fa-magnifying-glass"></i> 没有找到匹配的用户</div>';
+    }
+    let myRow = (Store.user && Store.user.id)
       ? rows.find((r) => r.user_id === Store.user.id) || null
       : null;
+    // 搜索时「我」这一行只有命中搜索词才置顶显示，避免出现不匹配的行
+    if (myRow && !standingMatches(myRow)) myRow = null;
     const totalPages = Math.max(1, Math.ceil(others.length / STANDINGS_PAGE_SIZE));
     const pg = Math.min(Math.max(1, page), totalPages);
     const pageRows = others.slice((pg - 1) * STANDINGS_PAGE_SIZE, pg * STANDINGS_PAGE_SIZE);
@@ -7729,7 +7771,7 @@ async function renderContestDetail(id, query) {
         : '';
       return `<tr${mine ? ' style="background:rgba(24,144,255,0.10)"' : ''}>
         <td class="num" style="font-weight:800;width:50px">${mine ? '<span class="badge" style="background:var(--blue);color:#fff;margin-right:4px">我</span>' : ''}${r.rank == null ? '<span class="muted">—</span>' : (r.rank <= 3 ? ['<i class="fa-solid fa-medal" style="color:#f5b301"></i>','<i class="fa-solid fa-medal" style="color:#c0c0c0"></i>','<i class="fa-solid fa-medal" style="color:#cd7f32"></i>'][r.rank - 1] : r.rank)}</td>
-        <td>${userSpan({ uid: r.user_id, username: r.username, nickname: r.username })}</td>
+        <td>${userSpan({ uid: r.user_id, username: r.username, nickname: r.nickname || r.username }, { highlight: standingsQueryNorm() })}</td>
         ${metric}${cells}${brownCell}
       </tr>`;
     };
@@ -7753,14 +7795,14 @@ async function renderContestDetail(id, query) {
     standingsHtml = renderStandingsBox(1);
   }
 
-  // 页面标签页（比赛描述 / 比赛题目 / 比赛排名）；默认进入「比赛描述」
+  // 页面标签页（比赛描述 / 题目列表 / 排行榜）；默认进入「比赛描述」。data-tab 的 key 仍是 problems / rank，旧链接不变。
   const viewerIsAdmin = !!(Store.user && Store.user.is_admin);
   const signedUpViewer = !!c.signed_up;
   // 未报名用户只能看到比赛描述：题目与排行榜全部锁定，仅保留「比赛描述」页签
   const canSeeAll = viewerIsAdmin || signedUpViewer;
   const iSubmitted = (c.problems || []).some((p) => p.submitted); // 我是否在本场提交过
   const tabQ = query && query.get('tab');
-  const initialTab = (!canSeeAll || !tabQ) ? 'desc' : tabQ;
+  const initialTab = (!canSeeAll || !tabQ) ? (canSeeAll && query && query.get('q') ? 'rank' : 'desc') : tabQ;
   const fmtDuration = (ms) => {
     const min = Math.max(1, Math.round((ms || 0) / 60000));
     if (min < 60) return min + ' 分钟';
@@ -7781,7 +7823,7 @@ async function renderContestDetail(id, query) {
   const tabsBar = `<div class="profile-tabs contest-tabs" style="margin-top:16px">
       <a class="${initialTab === 'desc' ? 'active' : ''}" data-tab="desc">比赛描述</a>
       ${canSeeAll
-        ? '<a class="' + (initialTab === 'problems' ? 'active' : '') + '" data-tab="problems">比赛题目</a><a class="' + (initialTab === 'rank' ? 'active' : '') + '" data-tab="rank">比赛排名</a>'
+        ? '<a class="' + (initialTab === 'problems' ? 'active' : '') + '" data-tab="problems">题目列表</a><a class="' + (initialTab === 'rank' ? 'active' : '') + '" data-tab="rank">排行榜</a>'
         : ''}
     </div>`;
   const signupLockNote = !canSeeAll
@@ -7793,7 +7835,7 @@ async function renderContestDetail(id, query) {
     </div>`;
   const problemsTab = canSeeAll ? `<div id="ctab-problems" ${initialTab === 'problems' ? '' : 'style="display:none"'}>
       <div class="card">
-        <h2 class="card-title">比赛题目</h2>
+        <h2 class="card-title">题目列表</h2>
         ${c.can_view_problems
           ? (c.problems.length ? `<table class="table"><thead><tr><th>题号</th><th>题目</th><th>状态</th></tr></thead><tbody>${problemRows}</tbody></table>` : '<div class="empty">暂无题目</div>')
           : `<div class="empty">${c.status === 'upcoming' ? '<i class="fa-solid fa-lock"></i> 比赛尚未开始，题目列表暂不可见' : '<i class="fa-solid fa-lock"></i> 请先报名比赛后查看题目'}</div>`}
@@ -7802,9 +7844,20 @@ async function renderContestDetail(id, query) {
   // 已报名但未提交：本人不在排行榜中（排名为 — 的行不显示），给出说明
   const ownNotRanked = signedUpViewer && standings && !standings.hidden && Store.user
     && !(standings.rows || []).some((r) => r.user_id === Store.user.id);
+  // v2.9.8：排行榜用户搜索（同一行：标题在左，搜索框靠右；窄屏自动换行）
+  const showStandingsSearch = !!(standings && !standings.hidden && (standings.rows || []).length > 0);
+  const standingsHead = showStandingsSearch ? `<div class="st-head">
+        <h2 class="card-title">排行榜</h2>
+        <span class="st-match-count" id="standings-match-count" role="status" aria-live="polite"></span>
+        <div class="st-search">
+          <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <input class="input" id="standings-search" type="text" autocomplete="off" spellcheck="false" aria-label="搜索比赛排行榜用户" placeholder="搜索 UID / 用户名" value="${escapeHtml(standingsQuery)}" />
+          <button type="button" class="st-search-clear" id="standings-search-clear" title="清空搜索" aria-label="清空搜索"${standingsQuery ? '' : ' hidden'}><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+        </div>
+      </div>` : '<h2 class="card-title">排行榜</h2>';
   const rankTab = canSeeAll ? `<div id="ctab-rank" ${initialTab === 'rank' ? '' : 'style="display:none"'}>
       <div class="card">
-        <h2 class="card-title">排行榜</h2>
+        ${standingsHead}
         <div id="standings-box">${standingsHtml}</div>
         ${ownNotRanked ? '<div class="muted" style="font-size:12px;margin-top:8px">你未在本场比赛提交，无排名（排名为 — 的行不显示在排行榜中）</div>' : ''}
       </div>
@@ -7980,6 +8033,13 @@ async function renderContestDetail(id, query) {
       renderContestDetail(id, new URLSearchParams({ tab: getCurTab() }));
     } catch (e) { toast(e.message, 'error'); }
   };
+  function refreshStandingsBox() {
+    const box = document.getElementById('standings-box');
+    if (!box) return;
+    box.innerHTML = renderStandingsBox(standingsPage);
+    updateStandingsCount();
+    bindStandingsBox();
+  }
   const bindStandingsBox = () => {
     const box = document.getElementById('standings-box');
     if (!box) return;
@@ -7990,14 +8050,12 @@ async function renderContestDetail(id, query) {
         else if (standingSort.dir === 1) standingSort = { letter, dir: -1 };          // 第二次：升序
         else standingSort = { letter: null, dir: 0 };                                 // 第三次：默认名次
         standingsPage = 1;
-        box.innerHTML = renderStandingsBox(standingsPage);
-        bindStandingsBox();
+        refreshStandingsBox();
       });
     });
     bindPagination((p) => {
       standingsPage = p;
-      box.innerHTML = renderStandingsBox(p);
-      bindStandingsBox();
+      refreshStandingsBox();
     });
     box.querySelectorAll('.st-brown').forEach((b) => b.addEventListener('click', () => brownHandler(b)));
   };
@@ -8005,6 +8063,47 @@ async function renderContestDetail(id, query) {
   if (standingsBox && standings && !standings.hidden && standings.rows && standings.rows.length > 0) {
     bindStandingsBox();
   }
+  // v2.9.8：搜索框事件（输入实时过滤；回车立即执行；清空恢复完整榜单；URL 用 replaceState 同步）
+  const standingsSearch = document.getElementById('standings-search');
+  const standingsSearchClear = document.getElementById('standings-search-clear');
+  const syncStandingsUrl = () => {
+    const params = new URLSearchParams({ tab: 'rank' });
+    const q = standingsQuery.trim();
+    if (q) params.set('q', q);
+    const nextHash = `#/contest/${id}?${params.toString()}`;
+    if (location.hash !== nextHash) {
+      try { history.replaceState(null, '', nextHash); } catch { /* ignore */ }
+    }
+  };
+  const syncStandingsClear = () => {
+    if (standingsSearchClear) standingsSearchClear.hidden = !(standingsSearch && standingsSearch.value);
+  };
+  const applyStandingsSearch = () => {
+    standingsQuery = standingsSearch ? standingsSearch.value : '';
+    standingsPage = 1;
+    syncStandingsUrl();
+    syncStandingsClear();
+    refreshStandingsBox();
+  };
+  if (standingsSearch) {
+    standingsSearch.addEventListener('input', applyStandingsSearch);
+    standingsSearch.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        applyStandingsSearch();
+      } else if (e.key === 'Escape' && standingsSearch.value) {
+        standingsSearch.value = '';
+        applyStandingsSearch();
+      }
+    });
+    if (standingsSearchClear) standingsSearchClear.addEventListener('click', () => {
+      standingsSearch.value = '';
+      applyStandingsSearch();
+      standingsSearch.focus();
+    });
+    syncStandingsClear();
+  }
+  updateStandingsCount();
   const signupBtn = document.getElementById('signup-btn');
   if (signupBtn) {
     signupBtn.addEventListener('click', async () => {
