@@ -6736,7 +6736,7 @@ async function renderAdminProblemEditor(id) {
   app.innerHTML = `
     ${adminHead({
       title: id ? '编辑题目' : '新建题目',
-      actions: `<a class="btn btn-ghost" href="${backHrefVal}"><i class="fa-solid fa-arrow-left"></i> ${backLabelVal}</a>`,
+      back: { href: backHrefVal, label: backLabelVal },
     })}
 
     <div class="card card-basic-info">
@@ -8238,7 +8238,7 @@ async function renderAdminContestEditor(id) {
   app.innerHTML = `
     ${adminHead({
       title: id ? '编辑比赛' : '新建比赛',
-      actions: `<a class="btn btn-ghost" href="${backHref('#/admin/contests')}"><i class="fa-solid fa-arrow-left"></i> ${backLabel('返回比赛管理')}</a>`,
+      back: { href: backHref('#/admin/contests'), label: backLabel('返回比赛管理') },
     })}
     <div class="card">
       <div class="form-group"><label>比赛名称 *</label><input class="input" id="c-title" value="${contestData ? escapeHtml(contestData.title) : ''}" /></div>
@@ -8849,6 +8849,7 @@ function adminSubTabs(parent, active) {
 function adminHead(opts) {
   const o = opts || {};
   return `<div class="admin-head">
+    ${o.back ? `<div class="crumb"><a href="${o.back.href}"><i class="fa-solid fa-arrow-left"></i> ${o.back.label || '返回'}</a></div>` : ''}
     <div class="admin-head-row">
       <h1 class="page-title">${o.title || ''}</h1>
       ${o.meta ? `<span class="admin-head-meta">${o.meta}</span>` : ''}
