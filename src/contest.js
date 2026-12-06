@@ -619,9 +619,13 @@ function applyRatings(id) {
   }
   // 重新结算：回滚该场已生效的等级分
   if (c.ratings_applied) {
-    const hist = db.prepare('SELECT user_id, rating_before FROM rating_history WHERE contest_id = ?').all(id);
-    const upd = db.prepare('UPDATE users SET rating = ?, rated_games = MAX(0, rated_games - 1) WHERE id = ?');
-    for (const h of hist) upd.run(h.rating_before, h.user_id);
+    // v2.9.10 修复：不能再把 users.rating 直接恢复成 rating_before ——
+    // 如果本场之后还有别的 Rated 比赛已经结算过，直接恢复会把这些后续结算一起抹掉，
+    // 表现为"重新计算某场早期比赛后，所有人的等级分突然跳回旧值"。
+    // 正确做法：只把**本场产生的 delta** 从当前等级分里扣掉，后续比赛的效果原样保留。
+    const hist = db.prepare('SELECT user_id, rating_before, delta FROM rating_history WHERE contest_id = ?').all(id);
+    const upd = db.prepare('UPDATE users SET rating = MAX(0, rating - ?), rated_games = MAX(0, rated_games - 1) WHERE id = ?');
+    for (const h of hist) upd.run(h.delta || 0, h.user_id);
     db.prepare('DELETE FROM rating_history WHERE contest_id = ?').run(id);
     db.prepare('UPDATE contests SET ratings_applied = 0 WHERE id = ?').run(id);
   }

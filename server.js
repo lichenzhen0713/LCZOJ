@@ -396,6 +396,7 @@ const VERSION = (() => {
 //  - staticGzipCache：gzip 结果缓存（键含 mtime，避免"等长修改"发出旧内容）
 const staticFileCache = new Map();
 const staticGzipCache = new Map();
+const staticBrCache = new Map();   // v2.9.11：Brotli 压缩结果缓存（比 gzip 再小 ~15~20%）
 
 /** 读取静态文件：优先内存缓存，文件变更（mtime/大小）后自动失效 */
 function readStaticFile(filePath, cb) {
@@ -524,6 +525,32 @@ function serveStatic(req, res, pathname) {  let rel = pathname === '/' ? '/index
     if (etag) baseHeaders['ETag'] = etag;
     const compressible = ['.js', '.css', '.html', '.json', '.svg', '.txt', '.map'].includes(ext);
     const accept = String(req.headers['accept-encoding'] || '');
+    // v2.9.11：优先 Brotli（比 gzip 小 15~20%），不支持时回退 gzip
+    if (compressible && /\bbr\b/.test(accept) && data.length >= 1024) {
+      const key = filePath + '|' + stamp;
+      let br = staticBrCache.get(key);
+      if (!br) {
+        try {
+          br = require('zlib').brotliCompressSync(data, {
+            params: {
+              [require('zlib').constants.BROTLI_PARAM_QUALITY]: 5,
+              [require('zlib').constants.BROTLI_PARAM_SIZE_HINT]: data.length,
+            },
+          });
+          if (staticBrCache.size > 60) staticBrCache.clear();
+          staticBrCache.set(key, br);
+        } catch { br = null; }
+      }
+      if (br) {
+        res.writeHead(200, Object.assign({
+          'Content-Type': type,
+          'Content-Encoding': 'br',
+          'Content-Length': br.length,
+        }, baseHeaders));
+        res.end(br);
+        return;
+      }
+    }
     if (compressible && /\bgzip\b/.test(accept) && data.length >= 1024) {
       const key = filePath + '|' + stamp;
       let gz = staticGzipCache.get(key);
