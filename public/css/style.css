@@ -6530,6 +6530,84 @@ body.ide-mode .contest-grid.ide-on .cg-main > .card.statement {
 }
 
 /* ============================================================================
+   v2.9.8 追加：比赛编辑表单
+   ----------------------------------------------------------------------------
+   1) 开关：.form-group label 原本把 label.switch 变成 block；这里恢复 inline-flex，
+      并把轨道 / 圆点调成 40×22 / 18，关闭态用可见灰轨道，打开态主题色 + 圆点右移。
+   2) 题目选择：表单里只放按钮，点开后是「搜索 + 复选框列表」弹框；确定才写回题号输入框。
+   ============================================================================ */
+.form-group > label.switch {
+  display: inline-flex; align-items: center; margin-bottom: 0;
+  font-size: 14px; font-weight: 400; color: var(--text);
+}
+.form-group > label.switch .switch-label { font-weight: 500; }
+.switch .slider {
+  width: 40px; height: 22px; background: #b9c3d0;
+  box-shadow: inset 0 0 0 1px rgba(16, 24, 40, .08);
+}
+.switch .slider::before { left: 2px; top: 2px; width: 18px; height: 18px; }
+.switch input:checked + .slider::before { transform: translateX(18px); }
+body.dark .switch .slider {
+  background: #5a6576;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14);
+}
+
+.cp-search { position: relative; width: 100%; min-width: 0; }
+.cp-search > i {
+  position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+  color: var(--text-light); font-size: 13px; line-height: 1; pointer-events: none;
+}
+.cp-search > .input { width: 100%; padding-left: 34px; }
+.cp-invalid { color: var(--text-light); font-size: 12px; margin-top: 6px; }
+.cp-invalid[hidden] { display: none !important; }
+
+/* 题目选择弹框：标题/搜索 + 可滚动复选框列表 + 底部操作 */
+.cp-modal-card {
+  width: 720px; max-width: 94vw; height: 80vh; max-height: 80vh;
+  display: flex; flex-direction: column; margin: 0; position: relative;
+  overflow: hidden; box-sizing: border-box;
+}
+.cp-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cp-modal-head .card-title { margin: 0; }
+.cp-modal-close {
+  width: 30px; height: 30px; flex: 0 0 auto; padding: 0;
+  border: 0; border-radius: 50%; background: transparent;
+  color: var(--text-light); font-size: 15px; line-height: 1; cursor: pointer;
+}
+.cp-modal-close:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.cp-modal-hint { font-size: 12px; margin: 2px 0 10px; }
+.cp-modal-card > .cp-search { flex: 0 0 auto; margin-bottom: 10px; }
+.cp-list {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  border: 1px solid var(--border); border-radius: 10px; padding: 4px;
+}
+.cp-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px; border-radius: 8px; cursor: pointer;
+}
+.cp-row:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.cp-row input[type="checkbox"] {
+  width: 16px; height: 16px; flex: 0 0 auto;
+  accent-color: var(--accent); cursor: pointer;
+}
+.cp-row-text {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; font-size: 14px;
+}
+.cp-modal-foot {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding-top: 12px;
+}
+.cp-selected-count { font-size: 13px; color: var(--text-light); white-space: nowrap; }
+.cp-modal-foot .spacer { flex: 1 1 auto; }
+@media (max-width: 699px) {
+  .cp-modal-card { width: 94vw; max-width: 94vw; height: 80vh; padding: 16px; }
+  .cp-modal-foot .cp-selected-count { flex: 1 1 100%; }
+  .cp-modal-foot .spacer { display: none; }
+  .cp-modal-foot .btn { flex: 1 1 auto; padding-left: 10px; padding-right: 10px; }
+}
+
+/* ============================================================================
    v2.9.8 修补：比赛排行榜的搜索图标太淡（原来 color: var(--text-light) + 13px）
    这里提高对比度与尺寸，亮/暗两套主题都更清楚。只追加，不改上面的规则。
    ============================================================================ */

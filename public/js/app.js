@@ -6789,7 +6789,7 @@ async function renderAdminProblemEditor(id) {
         <button class="btn btn-ghost btn-sm" id="add-sample" type="button"><i class="fa-solid fa-plus"></i>添加样例</button>
       </div>
       <div class="row">
-        <button class="btn btn-lg" id="save-problem"><i class="fa-solid fa-floppy-disk"></i>保存题目信息</button>
+        <button class="btn" id="save-problem"><i class="fa-solid fa-floppy-disk"></i>保存题目信息</button>
         ${problem ? `
         <a class="btn btn-ghost btn-lg" id="export-problem" href="/api/problems/${problem.id}/export" download><i class="fa-solid fa-file-export"></i>导出题目</a>
         <button class="btn btn-ghost btn-lg" id="migrate-problem" type="button"><i class="fa-solid fa-right-left"></i>迁移题号</button>` : ''}
@@ -6905,7 +6905,7 @@ async function renderAdminProblemEditor(id) {
       <div id="tc-container">${tcHtml || '<div class="empty">暂无测试数据</div>'}</div>
       <button class="btn btn-ghost btn-sm" id="add-tc" type="button"><i class="fa-solid fa-plus"></i>添加测试点</button>
       <div class="row mt">
-        <button class="btn btn-lg" id="save-tc" ${id ? '' : 'disabled'}><i class="fa-solid fa-floppy-disk"></i>保存测试数据</button>
+        <button class="btn" id="save-tc" ${id ? '' : 'disabled'}><i class="fa-solid fa-floppy-disk"></i>保存测试数据</button>
         ${id ? '' : '<span class="muted">请先保存题目信息以获取题目 ID</span>'}
       </div>
     </div>
@@ -8219,20 +8219,21 @@ async function renderAdminContestEditor(id) {
     app.innerHTML = '<div class="empty">需要管理员权限</div>';
     return;
   }
-  const allProbs = await api.get('/api/problems?size=100&all=1');
+  // v2.9.8：题目列表逐页取全（接口 size 上限 100），供「选择题目」多选控件使用
+  const allProblemItems = [];
+  for (let page = 1; page <= 50; page++) {
+    const d = await api.get(`/api/problems?size=100&all=1&page=${page}`);
+    const batch = (d && d.items) || [];
+    allProblemItems.push(...batch);
+    if (batch.length < 100 || allProblemItems.length >= (Number(d && d.total) || 0)) break;
+  }
+  allProblemItems.sort((a, b) => a.id - b.id);
   let contestData = null;
   if (id) {
     const d = await api.get('/api/contests/' + id);
     contestData = d.contest;
   }
-  const selected = new Set((contestData ? contestData.problems : []).map((p) => p.problem_id));
-
-  const problemChecks = allProbs.items.map((p) => `
-    <label class="switch" style="padding:6px 4px;border-bottom:1px solid var(--border)">
-      <input type="checkbox" class="cp-check" value="${p.id}" ${selected.has(p.id) ? 'checked' : ''} />
-      <span class="slider"></span>
-      <span class="switch-label" style="font-size:13px">#${p.id} ${escapeHtml(p.title)}</span>
-    </label>`).join('');
+  const initialProblemsText = contestData ? contestData.problems.map((p) => p.problem_id).join(',') : '';
 
   app.innerHTML = `
     ${adminHead({
@@ -8260,15 +8261,128 @@ async function renderAdminContestEditor(id) {
       <div class="form-group"><label>比赛说明（Markdown，右侧实时预览）</label><div class="live-preview"><textarea class="textarea mono" id="c-desc" rows="4">${contestData ? escapeHtml(contestData.description || '') : ''}</textarea><div class="live-preview-pane statement" id="pv-cdesc"></div></div></div>
     </div>
     <div class="card">
-      <h2 class="card-title">比赛题目（输入题号，逗号分隔，按顺序编号 A/B/C…）</h2>
-      <div class="form-group"><label>题目 ID（逗号隔开，如：1,2,3）</label><input class="input" id="c-problems" value="${contestData ? (contestData.problems.map((p) => p.problem_id).join(',')) : ''}" /></div>
-      <div class="muted" style="font-size:12px">可用题目：#${allProbs.items.map((p) => p.id).join(' · #')}</div>
-      <div class="row mt">
-        <button class="btn btn-lg" id="save-contest"><i class="fa-solid fa-floppy-disk"></i>保存比赛</button>
+      <h2 class="card-title">比赛题目（按文本顺序编号 A/B/C…）</h2>
+      <div class="form-group">
+        <label>选择题目</label>
+        <button type="button" class="btn btn-ghost" id="c-problem-picker"><i class="fa-solid fa-list-check"></i>选择题目（已选 <span id="c-problem-count">0</span> 道）</button>
+      </div>
+      <div class="form-group">
+        <label>题目号（逗号 / 空格分隔，按顺序编号 A/B/C…）</label>
+        <input class="input" id="c-problems" value="${escapeHtml(initialProblemsText)}" placeholder="如：2,5,7" />
+        <div class="cp-invalid" id="c-problems-invalid" hidden></div>
+      </div>
+      <div class="row mt" style="gap:10px">
+        <button class="btn" id="save-contest"><i class="fa-solid fa-floppy-disk"></i>保存比赛</button>
+        <a class="btn btn-ghost" href="${backHref('#/admin/contests')}">取消</a>
       </div>
     </div>`;
 
   bindLivePreview('c-desc', 'pv-cdesc');
+
+  // v2.9.8：题目选择（弹出框 + 复选框；输入框仍是事实来源，点「确定」才写回）
+  const validProblemIds = new Set(allProblemItems.map((p) => p.id));
+  const problemText = document.getElementById('c-problems');
+  const problemInvalid = document.getElementById('c-problems-invalid');
+  const problemPickerBtn = document.getElementById('c-problem-picker');
+  const problemCount = document.getElementById('c-problem-count');
+  const parseProblemIds = (text) => String(text || '').split(/[,，\s]+/).map((s) => parseInt(s.trim(), 10)).filter((n) => Number.isFinite(n) && n > 0);
+  const uniqueProblemIds = (list) => [...new Set(list)];
+  const selectedProblemSet = () => new Set(parseProblemIds(problemText.value).filter((n) => validProblemIds.has(n)));
+  const invalidProblemIds = () => uniqueProblemIds(parseProblemIds(problemText.value).filter((n) => !validProblemIds.has(n)));
+  const syncProblemPicker = () => {
+    const selected = selectedProblemSet();
+    if (problemCount) problemCount.textContent = String(selected.size);
+    const invalid = invalidProblemIds();
+    problemInvalid.hidden = invalid.length === 0;
+    problemInvalid.textContent = invalid.length ? `忽略无效题号：${invalid.join(',')}` : '';
+  };
+  problemText.addEventListener('input', syncProblemPicker);
+  syncProblemPicker();
+
+  const closeProblemModal = () => {
+    const backdrop = document.getElementById('c-problem-modal');
+    if (!backdrop) return;
+    document.removeEventListener('keydown', onProblemModalKey, true);
+    backdrop.remove();
+    problemPickerBtn.focus();
+  };
+  const onProblemModalKey = (e) => {
+    if (e.key === 'Escape' || e.key === 'Esc') {
+      e.preventDefault();
+      closeProblemModal();
+    }
+  };
+  const openProblemModal = () => {
+    if (document.getElementById('c-problem-modal')) return;
+    const draft = selectedProblemSet();
+    app.insertAdjacentHTML('beforeend', `
+      <div class="modal-backdrop cp-modal-backdrop" id="c-problem-modal" style="position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:400;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box">
+        <div class="card cp-modal-card" role="dialog" aria-modal="true" aria-labelledby="cp-modal-title">
+          <div class="cp-modal-head">
+            <h2 class="card-title" id="cp-modal-title">选择比赛题目</h2>
+            <button type="button" class="cp-modal-close" id="c-problem-close" aria-label="关闭" title="关闭（Esc）">✕</button>
+          </div>
+          <div class="muted cp-modal-hint">勾选后点「确定」，按题目列表顺序写入下方「题目号」输入框。</div>
+          <div class="cp-search">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input class="input" id="c-problem-search" type="text" autocomplete="off" placeholder="按题号 / 标题过滤…" />
+          </div>
+          <div class="cp-list" id="c-problem-list"></div>
+          <div class="cp-modal-foot">
+            <span class="cp-selected-count" id="c-problem-selected-count">已选 ${draft.size} 道</span>
+            <div class="spacer"></div>
+            <button type="button" class="btn btn-ghost" id="c-problem-clear">清空选择</button>
+            <button type="button" class="btn btn-ghost" id="c-problem-cancel">取消</button>
+            <button type="button" class="btn" id="c-problem-confirm">确定</button>
+          </div>
+        </div>
+      </div>`);
+    const backdrop = document.getElementById('c-problem-modal');
+    const list = document.getElementById('c-problem-list');
+    const search = document.getElementById('c-problem-search');
+    const countEl = document.getElementById('c-problem-selected-count');
+    const updateDraftCount = () => { countEl.textContent = `已选 ${draft.size} 道`; };
+    const renderList = () => {
+      const q = search.value.trim().toLowerCase();
+      const items = allProblemItems.filter((p) => !q || String(p.id).includes(q) || String(p.title || '').toLowerCase().includes(q));
+      list.innerHTML = items.length
+        ? items.map((p) => `<label class="cp-row"><input type="checkbox" class="cp-check" value="${p.id}"${draft.has(p.id) ? ' checked' : ''} /><span class="cp-row-text">#${p.id} ${escapeHtml(p.title)}</span></label>`).join('')
+        : '<div class="empty" style="padding:18px 0">没有找到匹配的题目</div>';
+    };
+    const applyDraft = () => {
+      const invalid = invalidProblemIds();
+      const next = [...draft].sort((a, b) => a - b); // 列表顺序 = 题号升序
+      for (const n of invalid) if (!next.includes(n)) next.push(n); // 无效题号保留，继续提示
+      problemText.value = next.join(',');
+      syncProblemPicker();
+    };
+    list.addEventListener('change', (e) => {
+      if (!e.target.classList.contains('cp-check')) return;
+      const n = parseInt(e.target.value, 10);
+      if (!Number.isFinite(n)) return;
+      if (e.target.checked) draft.add(n); else draft.delete(n);
+      updateDraftCount();
+    });
+    search.addEventListener('input', renderList);
+    document.getElementById('c-problem-clear').addEventListener('click', () => {
+      draft.clear();
+      renderList();
+      updateDraftCount();
+    });
+    document.getElementById('c-problem-cancel').addEventListener('click', closeProblemModal);
+    document.getElementById('c-problem-close').addEventListener('click', closeProblemModal);
+    document.getElementById('c-problem-confirm').addEventListener('click', () => {
+      applyDraft();
+      closeProblemModal();
+    });
+    backdrop.addEventListener('click', (e) => { if (e.target === backdrop) closeProblemModal(); });
+    document.addEventListener('keydown', onProblemModalKey, true);
+    renderList();
+    updateDraftCount();
+    search.focus();
+  };
+  problemPickerBtn.addEventListener('click', openProblemModal);
+
   document.getElementById('save-contest').addEventListener('click', async () => {
     const payload = {
       title: document.getElementById('c-title').value.trim(),
@@ -8280,7 +8394,17 @@ async function renderAdminContestEditor(id) {
       end_time: fromLocalInput(document.getElementById('c-end').value),
       description: document.getElementById('c-desc').value,
     };
-    const problemIds = document.getElementById('c-problems').value.split(/[,，\s]+/).map((s) => parseInt(s.trim(), 10)).filter((n) => Number.isFinite(n) && n > 0);
+    // v2.9.8：按文本出现顺序取题号；保存前校验不存在的题号 / 重复题号
+    const problemIds = parseProblemIds(problemText.value);
+    const invalid = uniqueProblemIds(problemIds.filter((n) => !validProblemIds.has(n)));
+    if (invalid.length) return toast(`题号不存在：${invalid.join(',')}`, 'error');
+    const seenIds = new Set();
+    const dupIds = new Set();
+    for (const n of problemIds) {
+      if (seenIds.has(n)) dupIds.add(n);
+      seenIds.add(n);
+    }
+    if (dupIds.size) return toast(`题号重复：${[...dupIds].join(',')}`, 'error');
     try {
       let cid = id;
       if (id) {
@@ -8591,8 +8715,8 @@ async function renderEditorialEditor(id, problemId) {
       </div>
       <div class="row">
         <div class="spacer"></div>
-        <button class="btn btn-ghost" id="e-save-draft"><i class="fa-regular fa-floppy-disk"></i>保存草稿</button>
-        <button class="btn btn-lg" id="e-save"><i class="fa-solid fa-paper-plane"></i>提交审核</button>
+        <button class="btn" id="e-save-draft"><i class="fa-regular fa-floppy-disk"></i>保存草稿</button>
+        <button class="btn" id="e-save"><i class="fa-solid fa-paper-plane"></i>提交审核</button>
       </div>
     </div>`;
 
