@@ -52,4 +52,32 @@ function getStrSetting(key, def = '', maxLen = 200) {
   return String(raw).slice(0, maxLen);
 }
 
-module.exports = { getSetting, setSetting, getNumSetting, getIntSetting, getBoolSetting, getStrSetting };
+/** 解析后台「友情链接」配置：每行 `名称|链接`，# 开头为注释；只返回合法项（http/https）。
+ *  名称截到 30 字，最多 30 条；非法行 / 非法协议 / 空名称直接跳过。 */
+function parseFriendLinks(raw) {
+  const out = [];
+  let row = 0;
+  for (const line of String(raw == null ? '' : raw).split(/\r?\n/)) {
+    row += 1;
+    const text = line.trim();
+    if (!text || text.startsWith('#')) continue;
+    // 同一行可以写多条，用中英文逗号 / 顿号 / 分号分隔
+    for (const part of text.split(/\s*[,，、;；]\s*/)) {
+      const seg = part.trim();
+      if (!seg) continue;
+      const i = seg.indexOf('|');
+      if (i < 0) continue;
+      const name = seg.slice(0, i).trim().slice(0, 30);
+      const url = seg.slice(i + 1).trim();
+      if (!name || !url) continue;
+      let u;
+      try { u = new URL(url); } catch { continue; }
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') continue;
+      out.push({ name, url, row });
+      if (out.length >= 30) return out;
+    }
+  }
+  return out;
+}
+
+module.exports = { getSetting, setSetting, getNumSetting, getIntSetting, getBoolSetting, getStrSetting, parseFriendLinks };

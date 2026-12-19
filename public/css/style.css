@@ -6728,3 +6728,556 @@ html body .dark .st-search > .input,
 body.dark .st-search > .input {
   border-color: rgba(255, 255, 255, .18) !important;
 }
+
+/* ============================================================================
+   v2.10.2 首页：统一灰图标紧凑快捷入口 + 问题跳转 + 友情链接
+   ----------------------------------------------------------------------------
+   快捷入口：桌面 3 列 × 2 行、平板/手机 2 列；单条 44~48px 高，图标 18px 统一
+   灰色（hover 变主题色），卡片 8px 圆角、细边框，不铺彩色图标底。
+   问题跳转：输入框 + 一行三等宽按钮（390 下 2+1），按钮 34px / 13px / 8px 圆角。
+   友情链接：一行文字链接自动换行，无合法项时由 app.js 整块不渲染。
+   ============================================================================ */
+.home-card-ico-link { color: #13c2c2; background: color-mix(in srgb, #13c2c2 14%, transparent); }
+body.dark .home-card-ico-link { color: #5eead4; background: color-mix(in srgb, #5eead4 16%, transparent); }
+.home-card-ico-jump { color: #8e44ad; background: color-mix(in srgb, #8e44ad 14%, transparent); }
+body.dark .home-card-ico-jump { color: #b98ae0; background: color-mix(in srgb, #b98ae0 18%, transparent); }
+
+.quick-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: auto;
+  gap: 8px;
+}
+.quick-item {
+  min-height: 48px;
+  padding: 10px 12px;
+  gap: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: none;
+}
+.quick-item > i {
+  width: 18px; height: 18px; flex: 0 0 18px;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-light);
+  font-size: 18px;
+}
+.quick-item > span { line-height: 1.3; }
+.quick-item:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  color: var(--accent);
+  background: #ffffff;
+  box-shadow: 0 6px 16px -12px rgba(16, 24, 40, .35);
+}
+.quick-item:hover > i { background: transparent; color: var(--accent); }
+body.dark .quick-item {
+  background: #171b22 !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+  box-shadow: none !important;
+}
+body.dark .quick-item > i {
+  background: transparent !important;
+  color: var(--text-light) !important;
+}
+body.dark .quick-item:hover {
+  background: #1b2230 !important;
+  border-color: var(--accent) !important;
+  color: var(--accent) !important;
+  box-shadow: 0 8px 18px -14px rgba(0, 0, 0, .8) !important;
+}
+body.dark .quick-item:hover > i { background: transparent !important; color: var(--accent) !important; }
+
+@media (max-width: 900px) {
+  .quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 430px) {
+  .quick-grid { gap: 7px; }
+  .quick-item { min-height: 44px; padding: 9px 10px; gap: 7px; font-size: 13px; }
+  .quick-item > i { width: 17px; height: 17px; flex-basis: 17px; font-size: 17px; }
+  .quick-item > span { font-size: 13px; }
+}
+
+/* 问题跳转 */
+.problem-jump-card .input { margin-bottom: 10px; }
+.problem-jump-actions {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+}
+.problem-jump-actions .btn {
+  height: 34px; min-height: 34px; padding: 0 6px;
+  font-size: 13px; border-radius: 8px;
+}
+@media (max-width: 420px) {
+  .problem-jump-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .problem-jump-actions .btn:last-child { grid-column: 1 / -1; }
+}
+
+.friend-links-card .card-title { margin-bottom: 12px; }
+.friend-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.friend-link {
+  display: inline-flex; align-items: center; flex: 0 0 auto; min-width: 0; max-width: 100%;
+  color: var(--text-light); font-size: 13px; line-height: 1.5;
+  text-decoration: none; overflow-wrap: anywhere;
+  transition: color .15s ease;
+}
+.friend-link:hover { color: var(--accent); }
+@media (max-width: 430px) {
+  .friend-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; padding-right: 38px; }
+  .friend-link { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+/* ============================================================================
+   v2.10.3：快捷入口与「问题跳转」合并为同一张卡片；入口按钮改为统一主题色图标 + 轻边框小卡，
+   hover 上浮 + 淡主题色底。覆盖上面几版 .quick-item 的彩色底块样式。
+   ============================================================================ */
+.quick-card { padding-bottom: 14px; }
+.quick-sep { height: 1px; background: var(--border); margin: 14px 0 12px; }
+.quick-jump-title {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 13.5px; font-weight: 600; color: var(--text); margin-bottom: 8px;
+}
+.quick-jump-title i { font-size: 13px; color: var(--text-light); }
+.quick-jump .input { width: 100%; }
+.problem-jump-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.problem-jump-actions .btn { height: 34px; padding: 0 8px; font-size: 13px; border-radius: 8px; }
+
+html body .quick-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+html body .quick-item {
+  display: flex; align-items: center; gap: 8px; padding: 10px 12px;
+  font-size: 13.5px; color: var(--text); text-decoration: none;
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+  border: 1px solid var(--border); border-radius: 10px;
+  transition: border-color .15s ease, background .15s ease, transform .15s ease, box-shadow .15s ease;
+}
+html body .quick-item > i {
+  font-size: 14px; color: var(--accent);
+  background: transparent !important; width: auto !important; height: auto !important;
+  opacity: .92;
+}
+html body .quick-item > span { white-space: nowrap; }
+html body .quick-item:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  color: var(--text);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+html body .quick-item:hover > i { color: var(--accent); opacity: 1; background: transparent !important; }
+html body.dark .quick-item {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  border-color: var(--border);
+}
+html body.dark .quick-item:hover { background: color-mix(in srgb, var(--accent) 13%, transparent); }
+@media (max-width: 900px) {
+  html body .quick-grid { grid-template-columns: repeat(2, 1fr); }
+}
+/* ============================================================================
+   v2.10.4：快捷入口与问题跳转改为左右结构；入口恢复彩色图标块；跳转框/按钮更矮
+   （覆盖 v2.10.3 的整块合并样式）
+   ============================================================================ */
+.quick-row { display: grid; grid-template-columns: minmax(0, 1fr) 226px; gap: 14px; align-items: start; }
+.quick-col { min-width: 0; }
+.quick-jump-col { min-width: 0; }
+.quick-jump-col .quick-jump-title { margin-bottom: 7px; }
+
+/* 入口：2 列，彩色圆角图标块 + 文字 */
+html body .quick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+html body .quick-item {
+  display: flex; align-items: center; gap: 9px; padding: 7px 10px 7px 7px;
+  font-size: 13px; color: var(--text); text-decoration: none;
+  background: var(--card, #fff); border: 1px solid var(--border); border-radius: 10px;
+  transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+}
+html body .quick-item > i {
+  flex: 0 0 auto; width: 30px; height: 30px; border-radius: 9px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 13px; color: var(--qi, var(--accent));
+  background: var(--qibg, color-mix(in srgb, var(--accent) 10%, transparent));
+  opacity: 1;
+}
+html body .quick-item > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body .quick-item:hover {
+  border-color: color-mix(in srgb, var(--qi, var(--accent)) 55%, var(--border));
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--qi, var(--accent)) 16%, transparent);
+  transform: translateY(-1px);
+}
+html body.dark .quick-item { background: #171b22; border-color: var(--border); }
+html body.dark .quick-item > i { background: color-mix(in srgb, var(--qi, var(--accent)) 20%, #171b22); }
+
+/* 跳转：输入框与按钮更矮 */
+.quick-jump-col .input { width: 100%; height: 34px; font-size: 13px; padding: 0 10px; }
+.problem-jump-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 7px; }
+.problem-jump-actions .btn { height: 30px; padding: 0 6px; font-size: 12px; border-radius: 7px; }
+
+/* 窄屏：上下堆叠 */
+@media (max-width: 1180px) {
+  .quick-row { grid-template-columns: 1fr; }
+  .quick-jump-col .input { height: 36px; }
+  .problem-jump-actions .btn { height: 32px; font-size: 12.5px; }
+}
+/* v2.10.5：整行宽的「快捷入口 + 问题跳转」（左入口 3 列 + 右跳转 300px） */
+html body .quick-card { margin-bottom: 16px; }
+html body .quick-row { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
+html body .quick-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+html body .quick-item { padding: 8px 12px 8px 8px; font-size: 13.5px; }
+html body .quick-item > i { width: 32px; height: 32px; font-size: 14px; border-radius: 10px; }
+html body .quick-jump-col .input { height: 36px; font-size: 13px; }
+html body .problem-jump-actions .btn { height: 32px; font-size: 12.5px; }
+@media (max-width: 1100px) {
+  html body .quick-row { grid-template-columns: 1fr; gap: 14px; }
+  html body .quick-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  html body .quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* v2.10.5：左右结构放回右栏原位（快捷入口 2 列 + 问题跳转 198px），字号收紧避免截断 */
+html body .quick-card { margin-bottom: 16px; }
+html body .quick-row { display: grid; grid-template-columns: minmax(0, 1fr) 198px; gap: 12px; align-items: start; }
+html body .quick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+html body .quick-item { padding: 6px 8px 6px 6px; font-size: 12px; gap: 7px; }
+html body .quick-item > i { width: 26px; height: 26px; border-radius: 8px; font-size: 12px; }
+html body .quick-item > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body .quick-jump-col .quick-jump-title { font-size: 12.5px; margin-bottom: 6px; }
+html body .quick-jump-col .input { height: 32px; font-size: 12.5px; padding: 0 9px; }
+html body .problem-jump-actions { gap: 5px; margin-top: 6px; }
+html body .problem-jump-actions .btn { height: 28px; padding: 0 4px; font-size: 11.5px; border-radius: 7px; }
+@media (max-width: 1180px) {
+  html body .quick-row { grid-template-columns: 1fr; gap: 12px; }
+  html body .quick-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html body .quick-item { font-size: 13px; padding: 8px 10px 8px 8px; }
+  html body .quick-item > i { width: 30px; height: 30px; font-size: 13px; }
+  html body .quick-jump-col .input { height: 36px; font-size: 13px; }
+  html body .problem-jump-actions .btn { height: 32px; font-size: 12.5px; }
+}
+@media (max-width: 700px) {
+  html body .quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* v2.10.6：右栏左右结构防溢出（跳转列 214px，按钮字号再小一点） */
+html body .quick-row { grid-template-columns: minmax(0, 1fr) 214px; gap: 10px; }
+html body .problem-jump-actions { gap: 4px; }
+html body .problem-jump-actions .btn { height: 28px; padding: 0 2px; font-size: 11px; }
+html body .quick-jump-col { overflow: hidden; }
+/* ============================================================================
+   v2.10.6：两张独立卡片、上下排列；快捷入口与问题跳转统一为一套控件风格
+   （去掉彩色图标块与左右结构，全部用同一套 1px 边框 + 8px 圆角 + 36px 高）
+   ============================================================================ */
+html body .quick-card { margin-bottom: 16px; }
+html body .quick-row,
+html body .quick-col,
+html body .quick-jump-col { display: contents; }
+
+/* 入口：2 列，与跳转按钮同款（细边框 / 8px 圆角 / 36px 高 / 主题色图标） */
+html body .quick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+html body .quick-item {
+  display: flex; align-items: center; gap: 8px;
+  height: 36px; padding: 0 10px;
+  font-size: 13px; color: var(--text); text-decoration: none;
+  background: transparent; border: 1px solid var(--border); border-radius: 8px;
+  transition: border-color .15s ease, background .15s ease, color .15s ease;
+}
+html body .quick-item > i {
+  flex: 0 0 auto; width: auto !important; height: auto !important;
+  background: transparent !important; border-radius: 0 !important;
+  font-size: 13px; color: var(--accent); opacity: .95;
+}
+html body .quick-item > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body .quick-item:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  color: var(--accent);
+}
+html body.dark .quick-item { background: transparent; border-color: var(--border); }
+html body.dark .quick-item:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+
+/* 问题跳转：输入框 36px、三个按钮 36px，风格与上面入口完全一致 */
+html body .problem-jump-card .input { height: 36px; font-size: 13px; border-radius: 8px; }
+html body .problem-jump-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+html body .problem-jump-actions .btn { height: 36px; padding: 0 6px; font-size: 13px; border-radius: 8px; }
+
+@media (max-width: 700px) {
+  html body .quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html body .problem-jump-actions { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  html body .problem-jump-actions .btn { font-size: 12px; }
+}
+/* v2.10.7：入口高度与跳转按钮统一为 36px（历史样式有 min-height:48px 会顶高） */
+html body .quick-item {
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  padding: 0 10px !important;
+}
+/* v2.10.7：快捷入口一行 6 个（竖排：彩色图标 + 文字），图标各自不同色 */
+html body .quick-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+html body .quick-item {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  height: 62px !important; min-height: 62px !important; max-height: 62px !important;
+  padding: 6px 2px !important;
+  font-size: 11.5px; color: var(--text); text-decoration: none;
+  background: transparent; border: 1px solid var(--border); border-radius: 8px;
+  transition: border-color .15s ease, background .15s ease, color .15s ease, transform .15s ease;
+  text-align: center;
+}
+html body .quick-item > i {
+  width: auto !important; height: auto !important; background: transparent !important; border-radius: 0 !important;
+  font-size: 16px; color: var(--qi, var(--accent)); opacity: 1;
+}
+html body .quick-item > span {
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+  font-size: 11.5px; line-height: 1.1;
+}
+html body .quick-item:hover {
+  border-color: var(--qi, var(--accent));
+  background: color-mix(in srgb, var(--qi, var(--accent)) 8%, transparent);
+  color: var(--qi, var(--accent));
+  transform: translateY(-1px);
+}
+@media (max-width: 1180px) {
+  html body .quick-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  html body .quick-item { height: 66px !important; min-height: 66px !important; max-height: 66px !important; font-size: 12px; }
+  html body .quick-item > i { font-size: 17px; }
+}
+@media (max-width: 700px) {
+  html body .quick-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html body .quick-item { height: 60px !important; min-height: 60px !important; max-height: 60px !important; }
+}
+/* v2.10.8：问题跳转 + 友情链接 左右并列（各自变窄）；问题跳转标题图标改为靛蓝 */
+html body .side-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px; align-items: start; margin-bottom: 16px;
+}
+html body .side-row > .card { margin-bottom: 0; }
+html body .side-row .problem-jump-card .input { height: 34px; font-size: 12.5px; padding: 0 9px; }
+html body .side-row .problem-jump-actions { gap: 5px; margin-top: 7px; }
+html body .side-row .problem-jump-actions .btn { height: 30px; padding: 0 2px; font-size: 11px; border-radius: 7px; }
+html body .side-row .friend-links { gap: 6px 12px; font-size: 12.5px; }
+@media (max-width: 1180px) {
+  html body .side-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+}
+@media (max-width: 700px) {
+  html body .side-row { grid-template-columns: 1fr; }
+  html body .side-row .problem-jump-actions .btn { font-size: 12.5px; height: 32px; }
+  html body .side-row .problem-jump-card .input { height: 36px; font-size: 13px; }
+}
+/* v2.10.9：快捷入口图标与文字放大；悬停不再改文字颜色（只变边框与淡色底） */
+html body .quick-item {
+  height: 70px !important; min-height: 70px !important; max-height: 70px !important;
+  gap: 6px !important; padding: 8px 4px !important;
+}
+html body .quick-item > i { font-size: 19px !important; }
+html body .quick-item > span { font-size: 12.5px !important; line-height: 1.15 !important; }
+html body .quick-item:hover {
+  color: var(--text) !important;                          /* 文字保持正文色，不再变成该入口的颜色 */
+  border-color: color-mix(in srgb, var(--qi, var(--accent)) 65%, var(--border)) !important;
+  background: color-mix(in srgb, var(--qi, var(--accent)) 8%, transparent) !important;
+}
+html body.dark .quick-item:hover {
+  color: var(--text) !important;
+  background: color-mix(in srgb, var(--qi, var(--accent)) 16%, transparent) !important;
+}
+@media (max-width: 1180px) {
+  html body .quick-item { height: 74px !important; min-height: 74px !important; max-height: 74px !important; }
+  html body .quick-item > i { font-size: 20px !important; }
+  html body .quick-item > span { font-size: 13px !important; }
+}
+@media (max-width: 700px) {
+  html body .quick-item { height: 68px !important; min-height: 68px !important; max-height: 68px !important; }
+}
+/* v2.10.10：「题解与专栏」在单格里被截断 → 文字 12px、内边距再收一点，保证 5 个字完整显示 */
+html body .quick-item { padding: 8px 2px !important; }
+html body .quick-item > span { font-size: 12px !important; letter-spacing: -0.1px; }
+/* v2.10.11：按钮尺寸恢复（62px），只把图标放大；悬停改为统一主题蓝（不再用各自彩色） */
+html body .quick-item {
+  height: 62px !important; min-height: 62px !important; max-height: 62px !important;
+  gap: 5px !important; padding: 6px 2px !important;
+}
+html body .quick-item > i { font-size: 21px !important; }
+html body .quick-item > span { font-size: 12px !important; line-height: 1.1 !important; }
+html body .quick-item:hover,
+html body.dark .quick-item:hover {
+  color: var(--text) !important;
+  border-color: var(--accent) !important;
+  background: color-mix(in srgb, var(--accent) 6%, transparent) !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+@media (max-width: 1180px) {
+  html body .quick-item { height: 64px !important; min-height: 64px !important; max-height: 64px !important; }
+  html body .quick-item > i { font-size: 22px !important; }
+}
+@media (max-width: 700px) {
+  html body .quick-item { height: 60px !important; min-height: 60px !important; max-height: 60px !important; }
+  html body .quick-item > i { font-size: 20px !important; }
+}
+/* v2.10.11：悬停效果按站长截图 —— 蓝色描边 + 文字变蓝，图标保持原色 */
+html body .quick-item:hover,
+html body.dark .quick-item:hover {
+  border-color: var(--accent) !important;
+  color: var(--accent) !important;
+  background: var(--card, #fff) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent) !important;
+  transform: none !important;
+}
+html body .quick-item:hover > span { color: var(--accent) !important; }
+html body .quick-item:hover > i { color: var(--qi, var(--accent)) !important; }
+/* v2.10.12：入口底色与卡片一致（透明）；悬停增加 1px 上滑 */
+html body .quick-item,
+html body.dark .quick-item {
+  background: transparent !important;
+}
+html body .quick-item:hover,
+html body.dark .quick-item:hover {
+  background: transparent !important;
+  transform: translateY(-1px) !important;
+  transition: border-color .15s ease, color .15s ease, transform .15s ease, box-shadow .15s ease !important;
+}
+/* v2.10.13：入口底色改为白色卡片（暗色下深色卡片），与站长截图一致 */
+html body .quick-item {
+  background: #ffffff !important;
+  border-color: color-mix(in srgb, var(--accent) 18%, var(--border)) !important;
+}
+html body.dark .quick-item {
+  background: #171b22 !important;
+  border-color: var(--border) !important;
+}
+html body .quick-item:hover {
+  background: #ffffff !important;
+}
+html body.dark .quick-item:hover {
+  background: #1d232c !important;
+}
+/* v2.10.14：入口底色恢复为透明（与卡片一致）；去掉额外外描边，边框只保留 1px */
+html body .quick-item,
+html body.dark .quick-item,
+html body .quick-item:hover,
+html body.dark .quick-item:hover {
+  background: transparent !important;
+}
+html body .quick-item {
+  border-width: 1px !important;
+  border-color: color-mix(in srgb, var(--accent) 18%, var(--border)) !important;
+  box-shadow: none !important;
+}
+html body .quick-item:hover {
+  border-color: var(--accent) !important;
+  box-shadow: none !important;
+  transform: translateY(-1px) !important;
+}
+/* v2.10.15：悬停时边框与文字都跟随该入口的图标颜色（暗色主题同样） */
+html body .quick-item:hover,
+html body.dark .quick-item:hover {
+  border-color: var(--qi, var(--accent)) !important;
+  color: var(--qi, var(--accent)) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: translateY(-1px) !important;
+}
+html body .quick-item:hover > span,
+html body.dark .quick-item:hover > span {
+  color: var(--qi, var(--accent)) !important;
+}
+html body .quick-item:hover > i,
+html body.dark .quick-item:hover > i {
+  color: var(--qi, var(--accent)) !important;
+}
+html body.dark .quick-item { border-color: var(--border) !important; }
+html body.dark .quick-item:hover { border-color: var(--qi, var(--accent)) !important; }
+/* v2.10.16：修复暗色模式下入口图标变成灰色 —— 强制图标用自己的颜色（亮/暗一致） */
+html body .quick-item > i,
+html body.dark .quick-item > i {
+  color: var(--qi, var(--accent)) !important;
+  background: transparent !important;
+}
+html body.dark .quick-item:hover > i { color: var(--qi, var(--accent)) !important; }
+/* v2.10.17：友情链接允许换行（不再固定两列、不再省略号截断） */
+html body .friend-links {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 8px 18px !important;
+  padding-right: 0 !important;
+}
+html body .friend-link {
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  word-break: break-word !important;
+  line-height: 1.5 !important;
+}
+html body .side-row .friend-links { gap: 6px 14px !important; }
+/* v2.10.18：友情链接一行一个（纵向排列） */
+html body .friend-links {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  flex-wrap: nowrap !important;
+  gap: 6px !important;
+}
+html body .friend-link { display: inline-block !important; }
+/* v2.10.22：问题跳转三个按钮字号加大（按钮尺寸不变） */
+html body .problem-jump-actions .btn,
+html body .side-row .problem-jump-actions .btn {
+  font-size: 13px !important;
+  padding: 0 2px !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  max-height: 30px !important;
+}
+@media (max-width: 700px) {
+  html body .problem-jump-actions .btn { font-size: 13px !important; height: 32px !important; }
+}
+/* v2.10.23：问题跳转按钮加大（36px 高、14px 字），更好看 */
+html body .problem-jump-actions .btn,
+html body .side-row .problem-jump-actions .btn {
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  font-size: 14px !important;
+  padding: 0 4px !important;
+  border-radius: 9px !important;
+}
+html body .problem-jump-actions { gap: 8px !important; margin-top: 10px !important; }
+html body .side-row .problem-jump-card .input { height: 38px !important; font-size: 13px !important; border-radius: 9px !important; }
+@media (max-width: 700px) {
+  html body .problem-jump-actions .btn { height: 38px !important; font-size: 14px !important; }
+}
+/* v2.10.24：问题跳转三按钮等宽（grid 3 列）、字号 13px 保证不挤；并给跳转卡稍多一点宽度 */
+html body .problem-jump-actions {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+}
+html body .problem-jump-actions .btn {
+  height: 36px !important; min-height: 36px !important; max-height: 36px !important;
+  font-size: 13px !important;
+  padding: 0 2px !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: clip !important;
+}
+html body .side-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr) !important; }
+@media (max-width: 700px) {
+  html body .problem-jump-actions { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  html body .problem-jump-actions .btn { font-size: 13.5px !important; }
+}
+/* v2.10.25：跳转卡再宽一点（1.35fr），三按钮各约 85px，14px 字不裁切 */
+html body .side-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) !important; }
+html body .problem-jump-actions .btn { font-size: 14px !important; padding: 0 4px !important; }
+/* v2.10.26：修正左右比例（跳转卡在左，应更宽）：1.35fr : 1fr */
+html body .side-row { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) !important; }
+/* v2.10.27：窄屏（<=700px）恢复上下堆叠，三按钮等宽不再被挤 */
+@media (max-width: 700px) {
+  html body .side-row { grid-template-columns: minmax(0, 1fr) !important; }
+  html body .problem-jump-actions { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  html body .problem-jump-actions .btn {
+    height: 40px !important; min-height: 40px !important; max-height: 40px !important;
+    font-size: 14px !important;
+  }
+}
+/* v2.10.28：覆盖 <=420px 的"2+1"旧规则，窄屏也保持三按钮一行等宽 */
+@media (max-width: 700px) {
+  html body .problem-jump-actions .btn:last-child { grid-column: auto !important; }
+}

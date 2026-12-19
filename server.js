@@ -970,6 +970,9 @@ async function handleApi(req, res, url, method, viewer, pathname) {
         // 私信功能开关（默认开启）
         pm_enabled: settings.getSetting('pm_enabled', '1') === '1',
         footer_text: settings.getSetting('footer_text', ''),
+        // 友情链接原始配置（每行「名称|链接」，首页只展示解析后的合法项）
+        friend_links: settings.getSetting('friend_links', ''),
+    friend_links_size: settings.getSetting('friend_links_size', '13.5'),
         help_content: settings.getSetting('help_content', ''),
         agreement_content: settings.getSetting('agreement_content', ''),
         contact_content: settings.getSetting('contact_content', ''),
@@ -1084,6 +1087,9 @@ async function handleApi(req, res, url, method, viewer, pathname) {
       // 私信功能开关（默认开启；关闭后仅隐藏入口并拦截接口，不删除任何私信数据）
       if (body.pm_enabled !== undefined) settings.setSetting('pm_enabled', body.pm_enabled ? '1' : '0');
       if (body.footer_text !== undefined) settings.setSetting('footer_text', String(body.footer_text).slice(0, 500));
+      // 友情链接：保存原始多行文本（每行「名称|链接」，# 开头为注释）；首页只解析并展示合法 http(s) 项
+      if (body.friend_links !== undefined) settings.setSetting('friend_links', String(body.friend_links == null ? '' : body.friend_links).slice(0, 20000));
+      if (body.friend_links_size !== undefined) { const n = Number(body.friend_links_size); settings.setSetting('friend_links_size', String(Number.isFinite(n) ? Math.min(24, Math.max(10, n)) : 13.5)); }
       if (body.help_content !== undefined) settings.setSetting('help_content', String(body.help_content).slice(0, 50000));
       if (body.agreement_content !== undefined) settings.setSetting('agreement_content', String(body.agreement_content).slice(0, 50000));
       if (body.contact_content !== undefined) settings.setSetting('contact_content', String(body.contact_content).slice(0, 50000));
@@ -1360,6 +1366,9 @@ async function handleApi(req, res, url, method, viewer, pathname) {
         article_enabled: settings.getSetting('article_enabled', '1') === '1',
         points_enabled: settings.getSetting('points_enabled', '1') === '1',
         pm_enabled: settings.getSetting('pm_enabled', '1') === '1',
+        // 友情链接：后台按「名称|链接」配置，只下发合法 http(s) 项；无合法项时前端整块隐藏
+        friend_links: settings.parseFriendLinks(settings.getSetting('friend_links', '')),
+    friend_links_size: (() => { const n = Number(settings.getSetting('friend_links_size', '13.5')); return Number.isFinite(n) ? Math.min(24, Math.max(10, n)) : 13.5; })(),
         stats: { problems: pc, users: uc, submissions: sc, contests: cc },
         recent_contests: recentContests.map((c) => ({
           id: c.id,
@@ -1561,6 +1570,24 @@ async function handleApi(req, res, url, method, viewer, pathname) {
       const pid = parseInt(seg[1], 10);
       const row = Number.isFinite(pid) ? db.prepare('SELECT id, title FROM problems WHERE id = ?').get(pid) : null;
       return ok(res, { exists: !!row, title: row ? row.title : null });
+    }
+    // 公开：随机跳题 / 每日一题（daily=1 按 Asia/Shanghai 日期哈希稳定选一题）
+    if (seg[0] === 'problems' && seg[1] === 'random' && method === 'GET') {
+      const rows = db.prepare('SELECT id, title FROM problems WHERE is_public = 1 ORDER BY id ASC').all();
+      res.setHeader('Cache-Control', 'no-store');
+      if (!rows.length) return fail(res, 404, '暂无公开题目');
+      let pick;
+      if (url.searchParams.get('daily') === '1') {
+        const day = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+        }).format(new Date());
+        let h = 2166136261; // FNV-1a：同一天同一串日期 → 同一题
+        for (const ch of day) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+        pick = rows[(h >>> 0) % rows.length];
+      } else {
+        pick = rows[Math.floor(Math.random() * rows.length)];
+      }
+      return ok(res, { ok: true, problem: { id: pick.id, title: pick.title } });
     }
     if (seg[0] === 'problems' && seg.length === 2 && method === 'GET') {
       const pid = parseInt(seg[1], 10);

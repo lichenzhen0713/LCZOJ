@@ -1443,6 +1443,23 @@ async function renderHome() {
   // 讨论区：卡片内部按两栏排版（窄屏自动回退单栏）
   const discussions = `<div class="home-disc-grid">${discussionItems.join('') || '<div class="empty">暂无讨论</div>'}</div>`;
 
+  // 友情链接（后台「系统设置 → 站点设置」配置；无合法项时整块不渲染）
+  // 按后台的行分组：同一行的链接并排显示，换行即换行
+  const flGroups = new Map();
+  for (const l of (data.friend_links || [])) {
+    const r = Number.isFinite(l.row) ? l.row : 0;
+    if (!flGroups.has(r)) flGroups.set(r, []);
+    flGroups.get(r).push(l);
+  }
+  const friendLinks = [...flGroups.values()].map((grp) => `<div class="friend-links-row">${grp.map((l) => `
+    <a class="friend-link" href="${escapeHtml(l.url)}" target="_blank" rel="noopener">${escapeHtml(l.name)}</a>`).join('')}</div>`).join('');
+  const friendLinksCard = friendLinks ? `
+    <div class="card friend-links-card">
+      <h2 class="card-title home-card-title"><span class="home-card-ico home-card-ico-link"><i class="fa-solid fa-link"></i></span>友情链接</h2>
+      <div class="friend-links" style="font-size:${(Number(data.friend_links_size) || 13.5)}px">${friendLinks}</div>
+    </div>` : '';
+
+
   const checkinHtml = Store.user
     ? `
       <div class="card checkin-card">
@@ -1503,16 +1520,28 @@ async function renderHome() {
       </div>
       <div class="home-right">
       ${checkinHtml}
-      <div class="card">
+      <div class="card quick-card">
         <h2 class="card-title home-card-title"><span class="home-card-ico home-card-ico-quick"><i class="fa-solid fa-bolt"></i></span>快捷入口</h2>
         <div class="quick-grid">
-          <a class="quick-item" href="#/problems" style="--qi:#0a8dff"><i class="fa-solid fa-book-open"></i><span>刷题</span></a>
-          <a class="quick-item" href="#/contests" style="--qi:#f39c11"><i class="fa-solid fa-trophy"></i><span>参赛</span></a>
-          <a class="quick-item" href="#/ranking" style="--qi:#52c41a"><i class="fa-solid fa-ranking-star"></i><span>排行榜</span></a>
-          <a class="quick-item" href="#/articles" style="--qi:#8e44ad"><i class="fa-solid fa-newspaper"></i><span>题解与专栏</span></a>
-          <a class="quick-item" href="#/discussions" style="--qi:#eb2f96"><i class="fa-solid fa-comments"></i><span>讨论</span></a>
-          <a class="quick-item" href="#/submissions" style="--qi:#13c2c2"><i class="fa-solid fa-pen-to-square"></i><span>提交记录</span></a>
+          <a class="quick-item" style="--qi:#3b82f6" href="#/problems"><i class="fa-solid fa-book-open"></i><span>刷题</span></a>
+          <a class="quick-item" style="--qi:#f59e0b" href="#/contests"><i class="fa-solid fa-trophy"></i><span>参赛</span></a>
+          <a class="quick-item" style="--qi:#22c55e" href="#/ranking"><i class="fa-solid fa-ranking-star"></i><span>排行榜</span></a>
+          <a class="quick-item" style="--qi:#a855f7" href="#/articles"><i class="fa-solid fa-newspaper"></i><span>题解与专栏</span></a>
+          <a class="quick-item" style="--qi:#ec4899" href="#/discussions"><i class="fa-solid fa-comments"></i><span>讨论</span></a>
+          <a class="quick-item" style="--qi:#14b8a6" href="#/submissions"><i class="fa-solid fa-pen-to-square"></i><span>提交记录</span></a>
         </div>
+      </div>
+      <div class="side-row">
+      <div class="card problem-jump-card">
+        <h2 class="card-title home-card-title"><span class="home-card-ico home-card-ico-jump" style="color:#6366f1;background:color-mix(in srgb, #6366f1 12%, transparent)"><i class="fa-solid fa-shuffle"></i></span>问题跳转</h2>
+        <input class="input" id="problem-jump-input" placeholder="例：P1001 / 1001，回车即跳转" />
+        <div class="problem-jump-actions">
+          <button type="button" class="btn" id="problem-jump-btn">跳转</button>
+          <button type="button" class="btn btn-ghost" id="problem-random-btn">随机跳题</button>
+          <button type="button" class="btn btn-ghost" id="problem-daily-btn">每日一题</button>
+        </div>
+      </div>
+      ${friendLinksCard}
       </div>
       </div>
     </div>`;
@@ -1526,6 +1555,55 @@ async function renderHome() {
   const sinput = document.getElementById('home-search');
   if (sbtn) sbtn.addEventListener('click', doSearch);
   if (sinput) sinput.addEventListener('keydown', (e) => { if (e.key === 'Enter') doSearch(); });
+
+  // 问题跳转：P1001 / p1001 / 1001 / #1001 / 题目ID:1001 → 1001；其余按标题模糊搜索
+  const jumpInput = document.getElementById('problem-jump-input');
+  const goProblem = async (raw) => {
+    const text = String(raw == null ? '' : raw).trim();
+    if (!text) { toast('请输入题号或标题', 'info'); return; }
+    let idText = text.replace(/^#/, '').trim();
+    idText = idText.replace(/^p/i, '').trim();
+    idText = idText.replace(/^题目\s*id\s*[:：]?/i, '').trim();
+    if (/^\d+$/.test(idText)) {
+      const pid = parseInt(idText, 10);
+      try {
+        await api.get('/api/problems/' + pid);
+        location.hash = '#/problem/' + pid;
+      } catch { toast('题目不存在', 'error'); }
+      return;
+    }
+    try {
+      const r = await api.get('/api/problems?search=' + encodeURIComponent(text) + '&size=10');
+      const items = (r && r.items) || [];
+      const total = Number(r && r.total) || items.length;
+      if (total === 1 && items.length === 1) location.hash = '#/problem/' + items[0].id;
+      else if (total > 1) toast(`找到 ${total} 道，请输入题号`, 'info');
+      else toast('题目不存在', 'error');
+    } catch { toast('题目不存在', 'error'); }
+  };
+  const jumpBtn = document.getElementById('problem-jump-btn');
+  if (jumpBtn) jumpBtn.addEventListener('click', () => goProblem(jumpInput.value));
+  if (jumpInput) jumpInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); goProblem(jumpInput.value); }
+  });
+  const randomProblem = async (daily) => {
+    try {
+      let lastRandomId = parseInt(sessionStorage.getItem('lczoj.last_random_problem') || '0', 10) || 0;
+      let r = await api.get('/api/problems/random' + (daily ? '?daily=1' : ''));
+      // 随机跳题尽量避免连续两次落到同一题（后端本身仍是真随机）
+      if (!daily && r && r.problem && r.problem.id === lastRandomId) {
+        r = await api.get('/api/problems/random');
+      }
+      if (r && r.problem) {
+        try { sessionStorage.setItem('lczoj.last_random_problem', String(r.problem.id)); } catch { /* ignore */ }
+        location.hash = '#/problem/' + r.problem.id;
+      }
+    } catch (e) { toast(e.message || '暂无公开题目', 'error'); }
+  };
+  const randomBtn = document.getElementById('problem-random-btn');
+  const dailyBtn = document.getElementById('problem-daily-btn');
+  if (randomBtn) randomBtn.addEventListener('click', () => randomProblem(false));
+  if (dailyBtn) dailyBtn.addEventListener('click', () => randomProblem(true));
 
   document.querySelectorAll('tbody tr[data-id]').forEach((tr) => tr.addEventListener('click', (e) => {
     if (e.target.tagName === 'A') return;
@@ -8954,7 +9032,7 @@ const SETTINGS_SECTIONS = [
   // 本块由「功能开关」改名为「功能设置」（图标由 fa-toggle-on 改为齿轮 fa-gear）；路由 key 仍是 features，地址不变。
   { key: 'features', name: '功能设置', icon: 'fa-gear', match: ['功能设置', '功能开关'] },
   { key: 'judge', name: '评测设置', icon: 'fa-gauge-high', match: ['评测设置', '评测性能'] },
-  { key: 'site', name: '页面与版权', icon: 'fa-file-lines', match: ['站点页面与版权'] },
+  { key: 'site', name: '站点设置', icon: 'fa-file-lines', match: ['站点设置', '站点页面与版权'] },
   { key: 'update', name: '版本更新', icon: 'fa-cloud-arrow-down', match: ['版本更新'] },
 ];
 /** 独立子页面（点分类直接进入，不再作为设置里的卡片）。
@@ -9453,6 +9531,12 @@ async function renderAdminSettings(section) {
 
     <div class="card" data-sec="site">
       <div class="form-group"><label>页脚版权文字</label><input class="input" id="s-footer" value="${escapeHtml(s.footer_text || '')}" /></div>
+      <div class="form-group">
+        <label>友情链接（名称|链接，以 # 开头为注释；<b>换行 = 首页换行；同一行写多条用逗号分隔</b>）</label>
+        <textarea class="textarea mono" id="s-friend-links" rows="4" placeholder="每行一条：名称|链接，例如 洛谷|https://www.luogu.com.cn">${escapeHtml(s.friend_links || '')}</textarea>
+        <div class="muted" style="font-size:12px">最多 30 条，名称 ≤ 30 字，链接必须以 http(s) 开头；非法行不会显示在首页。空行会被忽略；想调整顺序直接调整行的先后即可。</div>
+        <div class="form-group" style="margin-top:8px"><label>友情链接字号（10~24 px）</label><input class="input" id="s-friend-links-size" type="number" min="10" max="24" step="0.5" value="${Number(s.friend_links_size) || 13.5}" style="width:140px" /></div>
+      </div>
       <div class="form-group"><label>帮助中心（Markdown，右侧实时预览）</label><div class="live-preview"><textarea class="textarea mono" id="s-help" rows="6">${escapeHtml(s.help_content || '')}</textarea><div class="live-preview-pane statement" id="pv-help"></div></div></div>
       <div class="form-group"><label>用户协议（Markdown）</label><div class="live-preview"><textarea class="textarea mono" id="s-agreement" rows="6">${escapeHtml(s.agreement_content || '')}</textarea><div class="live-preview-pane statement" id="pv-agreement"></div></div></div>
       <div class="form-group"><label>联系我们（Markdown）</label><div class="live-preview"><textarea class="textarea mono" id="s-contact" rows="6">${escapeHtml(s.contact_content || '')}</textarea><div class="live-preview-pane statement" id="pv-contact"></div></div></div>
@@ -9896,6 +9980,8 @@ async function renderAdminSettings(section) {
     try {
       await api.put('/api/settings', {
         footer_text: document.getElementById('s-footer').value.trim(),
+        friend_links: document.getElementById('s-friend-links').value,
+      friend_links_size: document.getElementById('s-friend-links-size') ? document.getElementById('s-friend-links-size').value : undefined,
         help_content: document.getElementById('s-help').value,
         agreement_content: document.getElementById('s-agreement').value,
         contact_content: document.getElementById('s-contact').value,
